@@ -174,7 +174,6 @@ If you run into any issues or have questions, please check our [SUPPORT.md](http
 ## Community
 
 Info on reporting bugs, getting help, finding third-party tools and sample apps, and more can be found on our **Community** channels:
-* **Discord:** [Community channel](https://discord.gg/5xdAFuadP)
 * **Slack Workspace:** [technobool.slack.com](https://technobool.slack.com)
 * **GitHub Discussions:** [Open a discussion](https://github.com/gutiluis/ERP_cloud/discussions)
 
