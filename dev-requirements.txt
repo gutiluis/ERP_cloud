@@ -2,7 +2,7 @@ cfgv==3.5.0
 distlib==0.4.4
 identify==2.6.20
 nodeenv==1.11.0
-platformdirs==4.13.5
+platformdirs==4.14.2
 pre_commit==4.7.0
 python-discovery==1.6.4
 PyYAML==6.0.3
