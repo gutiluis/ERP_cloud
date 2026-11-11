@@ -7,4 +7,4 @@ python-dotenv==1.2.4
 cryptography==50.0.2
 SQLAlchemy==2.1.8
 Flask-Login==0.6.3
-stripe==16.0.0
+stripe==16.1.0
