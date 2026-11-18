@@ -25,7 +25,7 @@ mccabe==0.7.0
 packaging==26.3
 pycparser==3.12
 pyflakes==4.1.0
-PyMySQL==1.2.3
+PyMySQL==1.2.4
 python-dotenv==1.2.4
 SQLAlchemy==2.1.8
 stripe==16.1.0
