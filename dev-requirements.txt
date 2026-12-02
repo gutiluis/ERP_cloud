@@ -6,7 +6,7 @@ platformdirs==4.14.8
 pre_commit==4.7.0
 python-discovery==1.9.6
 PyYAML==6.0.4
-virtualenv==21.15.12
+virtualenv==21.15.14
 alembic==1.20.1
 blinker==1.9.0
 cffi==2.1.1
