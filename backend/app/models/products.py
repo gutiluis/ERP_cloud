@@ -62,6 +62,7 @@ class Product(TimeStampModel):
     # If a column is unique=True or index=True, it must be String(n) in MySQL.
     # 3072 bytes = 768 characters in utf8mb4
     url: Mapped[str] = mapped_column(String(760), unique=True, nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(760), nullable=True)
     url_tag: Mapped[str] = mapped_column(String(100), nullable=True)
     additional_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     cart_items: Mapped[list[CartItem]] = db.relationship(

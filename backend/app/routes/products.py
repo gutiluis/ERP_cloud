@@ -4,7 +4,8 @@
 from decimal import Decimal, InvalidOperation
 
 from app import db
-from app.models import Product, ProductVariant
+from app.models import Customer, Product, ProductVariant
+from app.models.customers import CustomerStatus
 from flask import (
     Blueprint,
     abort,
@@ -37,9 +38,19 @@ def index_all_products():
 @login_required
 def product_form():
     """
-    Admin add new product
+    Admin add new product form
+    The product belongs to a customer
     """
-    return render_template("products/product_form.html")
+    customers = (
+	db.session.execute(
+	    db.select(Customer)
+	    .where(Customer.customer_status == CustomerStatus.ACTIVE)
+	    .order_by(Customer.customer_name)
+	)
+	.scalars()
+	.all()
+    )
+    return render_template("products/product_form.html", customers=customers)
 
 
 @product_bp.route("/new", methods=["POST"])
@@ -52,6 +63,7 @@ def add_product():
     """
     product_required_fields = [
         "product_id",
+	"customer_id",
         "name",
         "brand",
         "category",
@@ -78,15 +90,25 @@ def add_product():
 
     if variant_missing:
         abort(400, description=f"Missing Variant Field: {variant_missing}")
+    customer = db.session.execute(
+	db.select(Customer).where(
+            Customer.customer_id == data.get("customer_id", "").strip(),
+            Customer.customer_status == CustomerStatus.ACTIVE,
+	)
+    ).scalar_one_or_none()
+    if customer is None:
+        abort(400, description="Select a valid active customer")
 
     product = Product(
         product_id=data.get("product_id", "").strip(),
+	customer_id=customer.customer_id,
         name=data.get("name", "").strip(),
         # nullable=False
         brand=data.get("brand", "").strip(),
         category=data.get("category", "").strip(),
         description=data.get("description", "").strip(),
         url=data.get("url", "").strip() or None,
+        image_url=data.get("image_url", "").strip() or None,
         url_tag=data.get("url_tag", "").strip() or None,
         additional_notes=data.get("additional_notes", "").strip() or None,
     )
@@ -118,13 +140,16 @@ def add_product():
     db.session.add(product)
     try:
         db.session.commit()
-    except IntegrityError:  # handle dups
+    # handle dups in db
+    except IntegrityError:
         db.session.rollback()
         flash(
             "PLEASE TRY AGAIN YOU ARE DUPLICATING A VALUE INSIDE THE FORM WHICH ALREADY EXISTS",
             "error",
         )
         return redirect(url_for("products.index_all_products"))
+    flash("Product create successfully.", "success")
+    return redirect(url_for("products.index_all_products"))
 
 
 @product_bp.route("/edit/<string:product_id>", methods=["GET"])
@@ -134,8 +159,17 @@ def edit_product(product_id):
     Admin get product form from db
     """
     product = Product.query.filter_by(product_id=product_id).one_or_404()
+    customers = (
+	db.session.execute(
+            db.select(Customer)
+            .where(Customer.customer_status == CustomerStatus.ACTIVE)
+            .order_by(Customer.customer_name)
+	)
+	.scalars()
+	.all()
+    )
     return render_template(
-        "products/editproduct.html", product=product, variants=product.variants
+        "products/editproduct.html", product=product, variants=product.variants, customers=customers,
     )
 
 
@@ -180,11 +214,13 @@ def update_product(product_id):
         product.is_active = "is_active" in data
         product.description = data.get("description", "").strip()
         product.url = (
-            data.get(  # nullable=True
+            # nullable=True
+            data.get(
                 "url", ""
             ).strip()
             or None
         )
+        product.image_url = data.get("image_url", "").strip() or None
         product.url_tag = data.get("url_tag", "").strip() or None
         product.additional_notes = data.get("additional_notes", "").strip() or None
 

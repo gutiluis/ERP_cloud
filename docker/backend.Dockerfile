@@ -12,11 +12,6 @@ RUN apt-get update && \
 
 
 COPY requirements.txt /app/requirements.txt
-# pytest implementation
-COPY dev-requirements.txt /app/dev-requirements.txt
-
-# pytest argument
-ARG INSTALL_DEV=false
 
 RUN pip install --no-cache-dir -r requirements.txt && \
     if [ "$INSTALL_DEV" = "true" ]; then \

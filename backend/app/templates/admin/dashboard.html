@@ -1,0 +1,52 @@
+
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="container-fluid">
+
+    <h2 class="mb-4">ERP Administration</h2>
+
+    <div class="row">
+
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Products</h5>
+                    <p>Manage products and inventory.</p>
+                    <a href="{{ url_for('products.index_all_products') }}"
+                       class="btn btn-primary">
+                        Manage Products
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Customers</h5>
+                    <p>Manage customer records.</p>
+                    <a href="{{ url_for('customers.index_all_customers') }}"
+                       class="btn btn-primary">
+                        Manage Customers
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Invoices</h5>
+                    <p>Review invoices and their status.</p>
+                    <a href="{{ url_for('invoices.index_all_invoices') }}"
+                       class="btn btn-primary">
+                        Manage Invoices
+                    </a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

@@ -7,7 +7,7 @@ loads/exports models
 """
 
 from app.models.admin_user import AdminUser
-
+from app.models.sso_replay_token import SSOReplayToken
 # cart is the cart.py filename
 from app.models.cart import Cart, CartItem, CartStatus
 from app.models.customers import Customer, CustomerDeliveryZone
@@ -34,4 +34,5 @@ __all__ = [
     "Product",
     "ProductVariant",
     "User",
+    "SSOReplayToken",
 ]

@@ -1,12 +1,12 @@
 # filename: backend/app/__init__.py
 # descr: factory orchestrator does not load models. app factory for routes
 
-
+from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import Flask
 from app.config import config
 from .extensions import db, login_manager, migrate
 from .api.errors import register_error_handlers
-
+from .admin import init_admin
 
 def create_app(config_object):
     """
@@ -17,6 +17,11 @@ def create_app(config_object):
     app.config.from_object(config[config_object])
 
     config[config_object].init_app(app)
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_proto=1,
+        x_prefix=1,
+    )
     # initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
@@ -69,4 +74,5 @@ def create_app(config_object):
 
     app.register_blueprint(orders_bp)
 
+    init_admin(app)
     return app

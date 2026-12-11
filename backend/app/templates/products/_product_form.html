@@ -2,6 +2,18 @@
     <section>
         <fieldset>
             <legend>Product Information</legend>
+	    <div class="customer">
+		<label for="customer_id">Seller / Customer</label>
+		<select id="customer_id" name="customer_id" required>
+		    <option value="">Select a Seller/Customer</option>
+		    {% for customer in customers %}
+			<option value="{{ customer.customer_id }}"
+			     {% if product and product.customer_id == customer.customer_id %}selected{% endif %}>
+			    {{ customer.customer_name }} ({{ customer.customer_id }})
+			</option>
+		    {% endfor %}
+		</select>
+	    </div>
             <div class="id">
                 <label for="product_id">Product ID</label>
                 <input
@@ -11,17 +23,17 @@
                     placeholder="eg: PROD-00001"
                     value="{{ product.product_id if product else '' }}"
                     {% if product %}readonly{% endif %}
-                    require
+                    required
                 >
             </div>
             <div class="name">
                 <label for="product_name">Product Name</label>
                 <input
                     id="product_name"
-                    name="product_name"
+                    name="name"
                     type="text"
                     placeholder="eg: Bag"
-                    value="{{ product.product_name if product else '' }}"
+                    value="{{ product.name if product else '' }}"
                     required
                 >
             </div>
@@ -80,21 +92,25 @@
                     value="{{ product.url if product else '' }}"
                 >
             </div>
+            <div class="image-url">
+		<label for="image_url">Product Image URL</label>
+		<input id="image_url" name="image_url" type="url" placeholder="https://..." value="{{ product.image_url if product else '' }}">
+            </div>
             <div class="url-tag">
-                <label for="url-tag">Product Alternative Text</label>
+                <label for="url_tag">Product Image Alternative Text</label>
                 <input
-                    id="url-tag"
-                    name="url-tag"
+                    id="url_tag"
+                    name="url_tag"
                     type="text"
                     placeholder="eg: This photo is..."
                     value="{{ product.url_tag if product else '' }}"
                 >
             </div>
             <div class="additional_notes">
-                <label for="notes">Notes</label>
+                <label for="additional_notes">Notes</label>
                 <input
-                    id="notes"
-                    name="notes"
+                    id="additional_notes"
+                    name="additional_notes"
                     type="text"
                     placeholder="eg: Product with limited warranty"
                     value="{{ product.additional_notes if product else '' }}"

@@ -9,10 +9,13 @@
 
 {% block product_content %}
     <section class="header">
-        <h1>{{ product.product_name }}</h1>
+        <h1>{{ product.name }}</h1>
         <p>{{ product.product_id }}</p>
         <p>{{ product.created.strftime('%Y-%m-%d') }}</p>
     </section>
+    {% if product.image_url %}
+	<img src="{{ product.image_url }}" alt="{{ product.url_tag or product.name }}" loading="lazy" style="max-width: 320px; height: auto;">
+    {% endif %}
     <div>
         <section id="product_detail">
             <div>
@@ -32,7 +35,7 @@
                     <tbody>
                         <tr>
                             <td>{{ product.product_id }}</td>
-                            <td>{{ product.product_name }}</td>
+                            <td>{{ product.name }}</td>
                             <td>{{ product.brand }}</td>
                             <td>{{ product.category }}</td>
                             <td>{{ product.description }}</td>

@@ -158,11 +158,11 @@ def checkout():
             metadata={"order_id": str(order.id)},
             success_url=(
                 f"{current_app.config['STRIPE_SUCCESS_URL']}"
-                "?session_id={CHECKOUT_SESSION_ID}"
+                "&session_id={CHECKOUT_SESSION_ID}"
             ),
             cancel_url=(
                 f"{current_app.config['STRIPE_CANCEL_URL']}"
-                "?session_id={CHECKOUT_SESSION_ID}"
+                "&session_id={CHECKOUT_SESSION_ID}"
             ),
         )
 
