@@ -38,6 +38,7 @@ def public_products():
                     "brand": product.brand,
                     "category": product.category,
                     "description": product.description,
+                    "image_url": product.image_url,
                     "variants": [
                         {
                             "id": variant.id,
