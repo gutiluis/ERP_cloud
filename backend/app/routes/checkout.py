@@ -26,6 +26,11 @@ def checkout():
     shipping_address_1 = data.get("shipping_address_1")
     shipping_address_2 = data.get("shipping_address_2")
     shipping_country = data.get("shipping_country")
+    if not isinstance(shipping_country, str) or not shipping_country.strip():
+	return jsonify({"error": "shipping_country is required"}), 400
+    shipping_country = shipping_country.strip().upper()
+    if len(shipping_country) != 2 or not shipping_country.isalpha():
+	return jsonify({"error": "shipping_country must be a two-letter country code"}), 400
     shipping_city = data.get("shipping_city")
     shipping_zip_code = data.get("shipping_zip_code")
     shipping_state = data.get("shipping_state")
@@ -35,9 +40,6 @@ def checkout():
 
     if not isinstance(shipping_address_1, str) or not shipping_address_1:
         return jsonify({"error": "shipping_address_1 is required"}), 400
-
-    if not isinstance(shipping_country, str) or not shipping_country:
-        return jsonify({"error": "shipping_country is required"}), 400
 
     if not isinstance(shipping_city, str) or not shipping_city:
         return jsonify({"error": "shipping_city is required"}), 400
@@ -96,7 +98,7 @@ def checkout():
     sellers = {item.product.customer for item in cart.items}
 
     for seller in sellers:
-        if not customer_delivers_to_zip(seller.id, shipping_zip_code):
+        if not customer_delivers_to_zip(seller.id, shipping_country, shipping_zip_code):
             return (
                 jsonify({"error": "Seller does not deliver to the provided ZIP code"}),
                 400,

@@ -358,15 +358,19 @@ function CartPage() {
                                 Country
                             </label>
 
-                            <input
+                            <select
                                 id="shipping-country"
                                 name="country"
-                                type="text"
                                 required
                                 value={shippingAddress.country}
                                 onChange={handleShippingChange}
                                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
-                            />
+                            >
+				<option value="">Select a country</option>
+				<option value="US">United States</option>
+				<option value="CA">Canada</option>
+				<option value="MX">Mexico</option>
+                            </select>
                         </div>
 
                         <div>
@@ -374,7 +378,7 @@ function CartPage() {
                                 htmlFor="shipping-state"
                                 className="block text-sm font-medium text-gray-700"
                             >
-                                State
+                                State / Province
                             </label>
 
                             <input

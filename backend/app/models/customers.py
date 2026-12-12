@@ -133,6 +133,7 @@ class CustomerDeliveryZone(TimeStampModel):
     __table_args__ = (
         UniqueConstraint(
             "customer_id",
+            "country_code",
             "zip_code",
             name="uq_customer_delivery_zone",
         ),
@@ -145,9 +146,15 @@ class CustomerDeliveryZone(TimeStampModel):
         autoincrement=True,
     )
 
-    customer_id: Mapped[str] = mapped_column(
+    customer_id: Mapped[int] = mapped_column(
         Integer,
         db.ForeignKey("customers.id"),
+        nullable=False,
+        index=True,
+    )
+
+    country_code: Mapped[str] = mapped_column(
+        String(2),
         nullable=False,
         index=True,
     )

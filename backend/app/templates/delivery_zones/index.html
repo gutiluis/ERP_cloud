@@ -1,0 +1,36 @@
+
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="container-fluid">
+    <h2 class="mb-4">Delivery Zones</h2>
+
+    <a href="{{ url_for('delivery_zones.create') }}"
+       class="btn btn-primary mb-3">
+        Add Delivery Zone
+    </a>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Seller</th>
+                <th>Country Code</th>
+                <th>Postal Code</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for zone in zones %}
+            <tr>
+                <td>{{ zone.customer.customer_name }}</td>
+                <td>{{ zone.country_code }}</td>
+                <td>{{ zone.zip_code }}</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="3">No delivery zones configured.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

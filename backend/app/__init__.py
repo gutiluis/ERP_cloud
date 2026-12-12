@@ -8,6 +8,8 @@ from .extensions import db, login_manager, migrate
 from .api.errors import register_error_handlers
 from .admin import init_admin
 
+
+
 def create_app(config_object):
     """
     Make app
@@ -57,6 +59,9 @@ def create_app(config_object):
     from .routes.products import product_bp
 
     app.register_blueprint(product_bp)
+
+    from .routes.delivery_zones import delivery_bp
+    app.register_blueprint(delivery_bp)
 
     from .routes.public_products import public_product_bp
 

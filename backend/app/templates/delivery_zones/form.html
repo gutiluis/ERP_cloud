@@ -1,0 +1,73 @@
+
+{% extends 'admin/master.html' %}
+
+{% block body %}
+<div class="container-fluid">
+    <h2 class="mb-4">Add Delivery Zone</h2>
+
+    <form method="POST">
+        <div class="mb-3">
+            <label for="customer_id" class="form-label">
+                Seller
+            </label>
+
+            <select
+                id="customer_id"
+                name="customer_id"
+                class="form-select"
+                required
+            >
+                <option value="">Select a seller</option>
+                {% for customer in customers %}
+                <option value="{{ customer.id }}">
+                    {{ customer.customer_name }}
+                    ({{ customer.customer_id }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="country_code" class="form-label">
+                Country
+            </label>
+
+            <select
+                id="country_code"
+                name="country_code"
+                class="form-select"
+                required
+            >
+                <option value="">Select a country</option>
+                <option value="US">United States</option>
+                <option value="CA">Canada</option>
+                <option value="MX">Mexico</option>
+            </select>
+        </div>
+
+        <div class="mb-3">
+            <label for="zip_code" class="form-label">
+                Postal Code
+            </label>
+
+            <input
+                type="text"
+                id="zip_code"
+                name="zip_code"
+                class="form-control"
+                maxlength="50"
+                required
+            >
+        </div>
+
+        <button type="submit" class="btn btn-primary">
+            Save Delivery Zone
+        </button>
+
+        <a href="{{ url_for('delivery_zones.index') }}"
+           class="btn btn-secondary">
+            Cancel
+        </a>
+    </form>
+</div>
+{% endblock %}
