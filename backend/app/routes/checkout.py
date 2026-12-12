@@ -27,10 +27,10 @@ def checkout():
     shipping_address_2 = data.get("shipping_address_2")
     shipping_country = data.get("shipping_country")
     if not isinstance(shipping_country, str) or not shipping_country.strip():
-	return jsonify({"error": "shipping_country is required"}), 400
+        return jsonify({"error": "shipping_country is required"}), 400
     shipping_country = shipping_country.strip().upper()
     if len(shipping_country) != 2 or not shipping_country.isalpha():
-	return jsonify({"error": "shipping_country must be a two-letter country code"}), 400
+        return jsonify({"error": "shipping_country must be a two-letter country code"}), 400
     shipping_city = data.get("shipping_city")
     shipping_zip_code = data.get("shipping_zip_code")
     shipping_state = data.get("shipping_state")
