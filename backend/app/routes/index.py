@@ -1,24 +1,12 @@
-# file: backend/app/routes/index.py
-"""
-# descr: public index rest api endpoint render
-flask app loads correctly
-create_app() is being called
-index_bp is registered
-gunicorn can import app
-docker networking is working
-http request reach backend through api
-
-
-"""
-
-# jsonify and json are not the same
-from flask import Blueprint, render_template
+from flask import Blueprint, current_app, send_from_directory
 
 index_bp = Blueprint("index", __name__)
 
 
-# the indes will have inside all other index for all api endpoints
 @index_bp.route("/")
+@index_bp.route("/cart")
+@index_bp.route("/checkout/success")
+@index_bp.route("/checkout/cancel")
 def index():
-    "Render home public rest api edpoint"
-    return render_template("index.html")
+    "Expose static files. does not process jinja2 expressions nor variable replacing"
+    return send_from_directory(current_app.static_folder, "index.html")
