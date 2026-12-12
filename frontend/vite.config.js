@@ -7,6 +7,6 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-    base: "/static/",
+    base: "/erp/static/",
     plugins: [react(), tailwindcss()],
 });
