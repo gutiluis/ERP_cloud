@@ -17,11 +17,9 @@ RUN pip install --no-cache-dir -r requirements.txt && \
     pip install --no-cache-dir -r dev-requirements.txt; \
     fi
 
-COPY backend/ .
-
-COPY frontend/deploy-dist/ /app/app/static/
-
 COPY docker/entrypoint.sh /entrypoint.sh
+
+COPY backend/ /app/
 
 RUN chmod +x /entrypoint.sh
 

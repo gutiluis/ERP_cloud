@@ -15,7 +15,7 @@ def create_app(config_object):
     Make app
     Export routes apis for admin, public frontend and cart
     """
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder="../static")
     app.config.from_object(config[config_object])
 
     config[config_object].init_app(app)
