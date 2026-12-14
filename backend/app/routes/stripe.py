@@ -144,10 +144,8 @@ def webhook():
 
     session = event["data"]["object"]
 
-    print("EVENT:", event["type"])
-    print("SESSION ID:", session.get("id"))
-    print("METADATA:", session.get("metadata"))  # no metadata
-
+    if session.get("payment_status") != "paid":
+        return {"ignored": True, "reason": "payment_not_paid"}, 200
     stripe_session_id = session.get("id")
     payment_intent = session.get("payment_intent")
     order_id = session.get("metadata", {}).get("order_id")
@@ -170,13 +168,12 @@ def webhook():
 
     # needs a session
     if not order:
-        print("LOOKUP FAILED")
-        print("stripe_session_id", stripe_session_id)
-        print("order_id metadata:", order_id)
         return {"error": "order_not_found"}, 404
 
     if order.status == "paid":
         return {"ok": True}, 200
+    if str(order.id) != str(order_id):
+        return {"error": "order_id_mismatch"}, 400
 
     # idempotency duplicate invoice
     existing_invoice = db.session.query(Invoice).filter_by(order_id=order.id).first()
@@ -187,17 +184,20 @@ def webhook():
         for order_item in order.items:
             variant = order_item.product_variant
 
-            if not variant.is_in_stock:
-                db.session.rollback()
-                return {"error": "Product is out of stock"}, 409
+            if not variant.is_external:
+                if not variant.is_in_stock:
+                    db.session.rollback()
+                    return {"error": "Product is out of stock"}, 409
 
-            if variant.stock_quantity < order_item.quantity:
-                db.session.rollback()
-                return {"error": "Insufficient stock"}, 409
+                if variant.stock_quantity < order_item.quantity:
+                    db.session.rollback()
+                    return {"error": "Insufficient stock"}, 409
         # reduce inventory
         for order_item in order.items:
             variant = order_item.product_variant
-            variant.stock_quantity -= order_item.quantity
+
+            if not variant.is_external:
+                variant.stock_quantity -= order_item.quantity
 
         order.stripe_payment_intent_id = payment_intent
 

@@ -130,4 +130,4 @@ class ProductVariant(TimeStampModel):
 
     @property
     def is_in_stock(self) -> bool:
-        return self.is_active and self.stock_quantity > 0
+        return self.is_active and (self.is_external or self.stock_quantity > 0)
