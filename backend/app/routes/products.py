@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 
 from app import db
 from app.models import Customer, Product, ProductVariant
+from app.models.cart import CartItem
 from app.models.customers import CustomerStatus
 from flask import (
     Blueprint,
@@ -260,13 +261,20 @@ def product_detail(product_id):
     return render_template("products/productdetail.html", product=product)
 
 
-@product_bp.route("/delete/<string:product_id>")
+@product_bp.route("/delete/<string:product_id>", methods=["POST"])
 @login_required
 def delete_product(product_id):
     """
-    Admin delete product from the db
+    Admin delete product from the db permanently
     """
     product = Product.query.filter_by(product_id=product_id).one_or_404()
-    db.session.delete(product)
-    db.session.commit()
+    try:
+        CartItem.query.filter_by(product_id=product.id).delete(
+            synchronize_session=False
+        )
+        db.session.delete(product)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        raise
     return redirect(url_for("products.index_all_products"))
