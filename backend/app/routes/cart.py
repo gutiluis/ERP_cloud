@@ -104,6 +104,7 @@ def get_cart(cart_token):
                     "product_id": item.product_id,
                     "product_variant_id": item.product_variant_id,
                     "product_name": item.product_variant.product.name,
+                    "image_url": item.product_variant.product.image_url,
                     "quantity": item.quantity,
                     "unit_price": str(item.unit_price),
                 }
@@ -194,6 +195,7 @@ def add_item(cart_token):
                 "id": item.id,
                 "product_id": item.product_id,
                 "product_variant_id": item.product_variant_id,
+                "image_url": item.product_variant.product.image_url,
                 "quantity": item.quantity,
                 "unit_price": str(item.unit_price),
             },
@@ -256,6 +258,7 @@ def update_item(cart_token, item_id):
                 "id": item.id,
                 "product_id": item.product_id,
                 "product_variant_id": item.product_variant_id,
+                "image_url": item.product_variant.product.image_url,
                 "quantity": item.quantity,
                 "unit_price": str(item.unit_price),
             },
