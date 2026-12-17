@@ -60,6 +60,27 @@ class Order(TimeStampModel):
         index=True,
     )
 
+    fullfilment_status: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+        default="not_required",
+        server_default="not_required",
+    )
+    printful_order_id: Mapped[str] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+    fullfilment_error: Mapped[str] = mapped_column(
+        String(1000),
+        nullable=True,
+    )
+    fullfilment_attempts: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+
     total_amount: Mapped[Decimal] = mapped_column(
         Numeric(10, 2),
         nullable=False,

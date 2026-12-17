@@ -1,0 +1,79 @@
+import json
+import logging
+
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from flask import current_app
+
+
+logger = logging.getLogger(__name__)
+
+PRINTFUL_API_URL = "https://api.printful.com"
+
+
+class PrintfulError(Exception):
+    pass
+
+
+def _printful_request(method, path, payload=None):
+    token = current_app.config.get("PRINTFUL_API_TOKEN")
+
+    if not token:
+        raise PrintfulError("PRINTFUL_API_TOKEN is not configured.")
+
+    body = None
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+    }
+
+    if payload is not None:
+        body = json.dumps(payload).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+
+    request = Request(
+        f"{PRINTFUL_API_URL}{path}",
+        data=body,
+        headers=headers,
+        method=method,
+    )
+
+    try:
+        with urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+
+    except HTTPError as exc:
+        response_body = exc.read().decode("utf-8", errors="replace")
+
+        if exc.code == 404:
+            return None
+
+        raise PrintfulError(
+            f"Printful API returned HTTP {exc.code}: {response_body}"
+        ) from exc
+
+    except (URLError, TimeoutError) as exc:
+        raise PrintfulError(
+            f"Printful connection failed: {exc}"
+        ) from exc
+
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise PrintfulError(
+            "Printful returned an invalid response."
+        ) from exc
+
+    if not isinstance(result, dict) or result.get("code") not in (200, 201):
+        raise PrintfulError(f"Unexpected Printful response: {result}")
+
+    return result.get("result")
+
+
+def get_existing_printful_order(order_id):
+    external_id = f"erp-order-{order_id}"
+
+    return _printful_request(
+        "GET",
+        f"/orders/@{external_id}",
+    )
