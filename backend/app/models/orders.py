@@ -60,7 +60,7 @@ class Order(TimeStampModel):
         index=True,
     )
 
-    fullfilment_status: Mapped[str] = mapped_column(
+    fulfillment_status: Mapped[str] = mapped_column(
         String(30),
         nullable=False,
         default="not_required",
@@ -70,11 +70,11 @@ class Order(TimeStampModel):
         String(100),
         nullable=True,
     )
-    fullfilment_error: Mapped[str] = mapped_column(
+    fulfillment_error: Mapped[str] = mapped_column(
         String(1000),
         nullable=True,
     )
-    fullfilment_attempts: Mapped[int] = mapped_column(
+    fulfillment_attempts: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
         default=0,

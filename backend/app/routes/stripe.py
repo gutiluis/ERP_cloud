@@ -13,7 +13,6 @@
 """
 
 import stripe
-from app.services.printful import PrintfulError, sumbit_printful_order
 from app import db
 from app.models.cart import Cart
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus
@@ -236,32 +235,11 @@ def webhook():
         db.session.add(payment)
 
         order.status = OrderStatus.PAID
-
-        try:
-            db.session.commit()
-            try:
-                result = submit_printful_order(order)
-                if result is None:
-                    order.fulfillment_status = "not_required"
-                else:
-                    order.fulfillment_status = "submitted"
-                    order.printful_order_id = str(result.get("id", ""))
-                order.fulfillment_error = None
-                db.session.commit()
-            except PrintfulError as exc:
-                db.session.rollback()
-                order.fulfillment_status = "failed"
-                order.fulfillment_error = str(exc)[:1000]
-                order.fulfillment_attempts += 1
-                db.session.commit()
-                current_app.logger.exception(
-                    "Printful fulfillment failed for order %s",
-                    order.id,
-                )
-            return {"success": True}, 200
-        except Exception:
-            db.session.rollback()
-            raise
+        # payment and fulfillment scheduling
+        order.fulfillment_status = "pending"
+        order.fulfillment_error = None
+        db.session.commit()
+        return {"success": True}, 200
     except Exception:
         db.session.rollback()
         current_app.logger.exception("Stripe webhoook failed")

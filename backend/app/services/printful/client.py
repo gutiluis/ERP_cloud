@@ -16,7 +16,7 @@ class PrintfulError(Exception):
     pass
 
 
-def _printful_request(method, path, payload=None):
+def _printful_request(method, path, payload=None, allow_not_found=False):
     token = current_app.config.get("PRINTFUL_API_TOKEN")
 
     if not token:
@@ -47,7 +47,7 @@ def _printful_request(method, path, payload=None):
     except HTTPError as exc:
         response_body = exc.read().decode("utf-8", errors="replace")
 
-        if exc.code == 404:
+        if exc.code == 404 and allow_not_found:
             return None
 
         raise PrintfulError(
@@ -76,4 +76,5 @@ def get_existing_printful_order(order_id):
     return _printful_request(
         "GET",
         f"/orders/@{external_id}",
+        allow_not_found=True,
     )

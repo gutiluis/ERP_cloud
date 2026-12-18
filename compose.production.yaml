@@ -21,6 +21,29 @@ services:
     depends_on:
       - db
 
+  worker:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      args:
+        INSTALL_DEV: "false"
+    image: erp_cloud-api
+    restart: unless-stopped
+    entrypoint: ["python", "-m", "app.fulfillment_worker"]
+    environment:
+      PRINTFUL_API_TOKEN: ${PRINTFUL_API_TOKEN}
+      ERP_SSO_SECRET: ${ERP_SSO_SECRET}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS}
+      FLASK_CONFIG: production
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: ${DATABASE_URL}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      STRIPE_SUCCESS_URL: ${STRIPE_SUCCESS_URL}
+      STRIPE_CANCEL_URL: ${STRIPE_CANCEL_URL}
+    depends_on:
+      - db
+
   nginx:
     build:
       context: .
