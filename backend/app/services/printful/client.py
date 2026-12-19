@@ -78,3 +78,38 @@ def get_existing_printful_order(order_id):
         f"/orders/@{external_id}",
         allow_not_found=True,
     )
+
+def get_sync_variant_catalog_id(sync_variant_id):
+    result = _printful_request(
+        "GET",
+        f"/sync/variant/{sync_variant_id}",
+    )
+
+    sync_variant = (result or {}).get("sync_variant")
+    if not sync_variant:
+        raise PrintfulError(
+            f"Printful Sync Variant {sync_variant_id} was not found."
+        )
+
+    try:
+        variant_id = int(sync_variant["variant_id"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PrintfulError(
+            "Printful Sync Variant has no valid catalog variant ID."
+        ) from exc
+
+    if variant_id <= 0:
+        raise PrintfulError("Invalid Printful catalog variant ID.")
+
+    return variant_id
+
+
+def get_shipping_rates(recipient, items):
+    return _printful_request(
+        "POST",
+        "/shipping/rates",
+        {
+            "recipient": recipient,
+            "items": items,
+        },
+    )

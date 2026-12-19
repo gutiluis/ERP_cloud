@@ -7,9 +7,10 @@ import stripe
 from flask import Blueprint, jsonify, request, current_app
 
 from app import db
+from app.services.printful.client import PrintfulError, get_shipping_rates, get_sync_variant_catalog_id
+
 from app.models.cart import Cart
 from app.models.orders import Order, OrderItem
-from app.services.delivery import customer_delivers_to_zip
 
 
 checkout_bp = Blueprint("checkout", __name__, url_prefix="/api")
@@ -47,14 +48,22 @@ def checkout():
     if not isinstance(shipping_zip_code, str) or not shipping_zip_code:
         return jsonify({"error": "shipping_zip_code is required"}), 400
 
-    if not isinstance(shipping_state, str) or not shipping_state:
+    if shipping_state is not None and not isinstance(shipping_state, str):
         return jsonify({"error": "shipping_state is required"}), 400
+    shipping_state = (shipping_state or "").strip().upper() or None
+    if shipping_country in {"US", "CA", "AU"} and not shipping_state:
+        return jsonify({"error": "shipping_state is required for this destination"}), 400
+    if shipping_country not in {"US", "CA", "JP", "AU"}:
+        shipping_state = None
 
     cart = (
-        db.session.execute(db.select(Cart).where(Cart.cart_token == cart_token))
+        db.session.execute(
+            db.select(Cart).where(Cart.cart_token == cart_token)
+        )
         .scalars()
         .first()
     )
+
     # existing cart tests
     if cart is None:
         return jsonify({"error": "Cart not found"}), 404
@@ -95,14 +104,57 @@ def checkout():
         if existing_session.status != "expired":
             return jsonify({"error": "Existing checkout cannot be restarted"}), 409
 
-    sellers = {item.product.customer for item in cart.items}
+    printful_items = {}
+    try:
+        for item in cart.items:
+            variant = item.product_variant
+            if not variant or not variant.is_external:
+                continue
+            if variant.external_source != "printful":
+                return jsonify({
+                    "error": "This cart contains an unsupported fulfillment provider"
+                }), 400
+            sync_variant_id = int(variant.external_product_id)
+            catalog_variant_id = get_sync_variant_catalog_id(sync_variant_id)
 
-    for seller in sellers:
-        if not customer_delivers_to_zip(seller.id, shipping_country, shipping_zip_code):
-            return (
-                jsonify({"error": "Seller does not deliver to the provided ZIP code"}),
-                400,
+            printful_items[catalog_variant_id] = (
+                printful_items.get(catalog_variant_id, 0) + item.quantity
             )
+        if printful_items:
+            customer = cart.customer
+            recipient = {
+                "name": customer.customer_name,
+                "address1": shipping_address_1,
+                "city": shipping_city,
+                "country_code": shipping_country,
+                "zip": shipping_zip_code,
+            }
+            if shipping_address_2:
+                recipient["address2"] = shipping_address_2
+            if shipping_state:
+                recipient["state_code"] = shipping_state
+            if customer.customer_email:
+                recipient["email"] = customer.customer_email
+            if customer.customer_phone:
+                recipient["phone"] = customer.customer_phone
+            rates = get_shipping_rates(
+                recipient,
+                [
+                    {"variant_id": variant_id, "quantity": quantity}
+                    for variant_id, quantity in printful_items.items()
+                ],
+            )
+            if not isinstance(rates, list):
+                raise PrintfulError("Invalid shipping rates response.")
+            if not rates:
+                return jsonify({
+                    "error": "Printful cannot ship this product to the provided destination."
+                }), 400
+    except (PrintfulError, TypeError, ValueError):
+        current_app.logger.exception("Printful shipping availability check failed")
+        return jsonify({
+            "error": "Unable to verify shipping availability. Please try again later."
+        }), 503
 
     try:
         if order is None:
@@ -140,6 +192,11 @@ def checkout():
                     unit_price=item.unit_price,
                 )
             )
+        order.fulfillment_status = (
+            "pending" if printful_items else "not_required"
+        )
+        order.fulfillment_error = None
+
 
         session = stripe.checkout.Session.create(
             mode="payment",

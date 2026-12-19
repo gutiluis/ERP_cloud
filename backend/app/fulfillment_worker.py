@@ -7,6 +7,8 @@ from sqlalchemy import or_, and_, update
 from app import create_app
 from app.extensions import db
 from app.models.orders import Order, OrderStatus
+from app.services.printful.service import submit_printful_order
+
 
 
 POLL_INTERVAL = 5

@@ -102,7 +102,7 @@ class Order(TimeStampModel):
     shipping_country: Mapped[str] = mapped_column(String(50), nullable=False)
     shipping_city: Mapped[str] = mapped_column(String(50), nullable=False)
     shipping_zip_code: Mapped[str] = mapped_column(String(50), nullable=False)
-    shipping_state: Mapped[str] = mapped_column(String(50), nullable=False)
+    shipping_state: Mapped[str | None ] = mapped_column(String(50), nullable=True)
     invoice: Mapped[Invoice] = db.relationship(
         "Invoice",
         back_populates="order",
