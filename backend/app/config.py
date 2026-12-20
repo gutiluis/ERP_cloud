@@ -19,7 +19,6 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    PRINTFUL_API_TOKEN = os.environ.get("PRINTFUL_API_TOKEN") or ""
     STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET") or ""
     STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY") or ""
     STRIPE_SUCCESS_URL = os.environ.get("STRIPE_SUCCESS_URL") or ""

@@ -8,14 +8,15 @@ loads/exports models
 
 from app.models.admin_user import AdminUser
 from app.models.sso_replay_token import SSOReplayToken
-# cart is the cart.py filename
 from app.models.cart import Cart, CartItem, CartStatus
 from app.models.customers import Customer, CustomerDeliveryZone
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, InvoiceTax
 from app.models.orders import Order, OrderItem
 from app.models.payments import Payment
 from app.models.products import Product, ProductVariant
-from app.models.user import User  # [info] user foreignkeyerror
+from app.models.user import User
+from app.models.fulfillment import Fulfillment, FulfillmentItem, FulfillmentStatus
+from app.models.vendor import Vendor
 
 __all__ = [
     "AdminUser",
@@ -35,4 +36,8 @@ __all__ = [
     "ProductVariant",
     "User",
     "SSOReplayToken",
+    "Fulfillment",
+    "FulfillmentItem",
+    "FulfillmentStatus",
+    "Vendor",
 ]

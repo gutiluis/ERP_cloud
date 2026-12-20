@@ -1,4 +1,4 @@
-# file: checkout.py
+# file: /routes/checkout.py
 # descr: verify stripe payment
 
 import time
@@ -7,11 +7,10 @@ import stripe
 from flask import Blueprint, jsonify, request, current_app
 
 from app import db
-from app.services.printful.client import PrintfulError, get_shipping_rates, get_sync_variant_catalog_id
 
 from app.models.cart import Cart
 from app.models.orders import Order, OrderItem
-
+from app.services.payments.finalization import finalize_paid_order
 
 checkout_bp = Blueprint("checkout", __name__, url_prefix="/api")
 
@@ -104,57 +103,6 @@ def checkout():
         if existing_session.status != "expired":
             return jsonify({"error": "Existing checkout cannot be restarted"}), 409
 
-    printful_items = {}
-    try:
-        for item in cart.items:
-            variant = item.product_variant
-            if not variant or not variant.is_external:
-                continue
-            if variant.external_source != "printful":
-                return jsonify({
-                    "error": "This cart contains an unsupported fulfillment provider"
-                }), 400
-            sync_variant_id = int(variant.external_product_id)
-            catalog_variant_id = get_sync_variant_catalog_id(sync_variant_id)
-
-            printful_items[catalog_variant_id] = (
-                printful_items.get(catalog_variant_id, 0) + item.quantity
-            )
-        if printful_items:
-            customer = cart.customer
-            recipient = {
-                "name": customer.customer_name,
-                "address1": shipping_address_1,
-                "city": shipping_city,
-                "country_code": shipping_country,
-                "zip": shipping_zip_code,
-            }
-            if shipping_address_2:
-                recipient["address2"] = shipping_address_2
-            if shipping_state:
-                recipient["state_code"] = shipping_state
-            if customer.customer_email:
-                recipient["email"] = customer.customer_email
-            if customer.customer_phone:
-                recipient["phone"] = customer.customer_phone
-            rates = get_shipping_rates(
-                recipient,
-                [
-                    {"variant_id": variant_id, "quantity": quantity}
-                    for variant_id, quantity in printful_items.items()
-                ],
-            )
-            if not isinstance(rates, list):
-                raise PrintfulError("Invalid shipping rates response.")
-            if not rates:
-                return jsonify({
-                    "error": "Printful cannot ship this product to the provided destination."
-                }), 400
-    except (PrintfulError, TypeError, ValueError):
-        current_app.logger.exception("Printful shipping availability check failed")
-        return jsonify({
-            "error": "Unable to verify shipping availability. Please try again later."
-        }), 503
 
     try:
         if order is None:
@@ -193,7 +141,7 @@ def checkout():
                 )
             )
         order.fulfillment_status = (
-            "pending" if printful_items else "not_required"
+            "pending" if any(item.product_variant and item.product_variant.is_external for item in cart.items) else "not_required"
         )
         order.fulfillment_error = None
 
@@ -296,27 +244,24 @@ def get_payment_status():
     if session.metadata["order_id"] != str(order.id):
         return jsonify({"error": "Checkout session does not match order"}), 400
 
-    status_type = type(order.status)
-    pending_status = getattr(status_type, "PENDING", "PENDING")
-    paid_status = getattr(status_type, "PAID", "PAID")
-
     if session.payment_status == "paid":
+        payment_intent = session.payment_intent
+        currency = session.currency
+        if not payment_intent or not currency:
+            return jsonify({
+                "error": "Stripe payment details are incomplete"
+            }), 409
         try:
-            db.session.execute(
-                db.update(Order)
-                .where(
-                    Order.id == order.id,
-                    Order.status == pending_status,
-                )
-                .values(status=paid_status)
+            order = finalize_paid_order(
+                order_id=order.id,
+                stripe_session_id=session_id,
+                payment_intent=payment_intent,
+                currency=currency,
             )
-            db.session.commit()
-            db.session.refresh(order)
         except Exception:
-            db.session.rollback()
-            current_app.logger.exception("Failed to update order payment status")
-            return jsonify({"error": "Unable to update order status"}), 500
-
+            current_app.logger.exception(
+                "Failed to finalize paid order %s", order.id
+            )
+            return jsonify({"error": "Unable to finalize payment"}), 500
     status = order.status.value if hasattr(order.status, "value") else order.status
-
-    return jsonify({"status": str(status).lower()}), 200
+    return jsonify({"status": status}), 200

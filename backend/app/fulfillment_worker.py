@@ -1,20 +1,21 @@
 import logging
 import time
+
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, and_, update
+from sqlalchemy import and_, or_, update
 
 from app import create_app
 from app.extensions import db
+from app.models.fulfillment import Fulfillment, FulfillmentStatus
 from app.models.orders import Order, OrderStatus
-from app.services.printful.service import submit_printful_order
-
 
 
 POLL_INTERVAL = 5
 RETRY_DELAY = 60
 STALE_PROCESSING_TIMEOUT = 300
 
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -22,47 +23,50 @@ def utcnow():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def claim_order():
+def claim_fulfillment():
     now = utcnow()
-    retry_cutoff = now - timedelta(seconds=RETRY_DELAY)
     stale_cutoff = now - timedelta(seconds=STALE_PROCESSING_TIMEOUT)
 
     eligible = or_(
-        Order.fulfillment_status == "pending",
+        Fulfillment.status == FulfillmentStatus.PENDING,
         and_(
-            Order.fulfillment_status == "failed",
-            Order.updated <= retry_cutoff,
+            Fulfillment.status == FulfillmentStatus.FAILED,
+            Fulfillment.next_retry_at.is_not(None),
+            Fulfillment.next_retry_at <= now,
         ),
         and_(
-            Order.fulfillment_status == "processing",
-            Order.updated <= stale_cutoff,
+            Fulfillment.status == FulfillmentStatus.PROCESSING,
+            Fulfillment.updated <= stale_cutoff,
         ),
     )
 
     candidate = (
-        db.session.query(Order.id)
+        db.session.query(Fulfillment.id)
+        .join(Order, Fulfillment.order_id == Order.id)
         .filter(
             Order.status == OrderStatus.PAID,
             eligible,
         )
-        .order_by(Order.created.asc())
+        .order_by(Fulfillment.created.asc())
         .first()
     )
 
     if candidate is None:
         return None
 
+    fulfillment_id = candidate[0]
+
     result = db.session.execute(
-        update(Order)
+        update(Fulfillment)
         .where(
-            Order.id == candidate[0],
-            Order.status == OrderStatus.PAID,
+            Fulfillment.id == fulfillment_id,
             eligible,
         )
         .values(
-            fulfillment_status="processing",
-            fulfillment_attempts=Order.fulfillment_attempts + 1,
-            fulfillment_error=None,
+            status=FulfillmentStatus.PROCESSING,
+            attempt_count=Fulfillment.attempt_count + 1,
+            last_error=None,
+            next_retry_at=None,
             updated=now,
         )
     )
@@ -72,65 +76,52 @@ def claim_order():
     if result.rowcount != 1:
         return None
 
-    db.session.expire_all()
-    return candidate[0]
+    return fulfillment_id
 
 
-def process_order(order_id):
-    order = db.session.get(Order, order_id)
+def process_fulfillment(fulfillment_id):
+    fulfillment = db.session.get(Fulfillment, fulfillment_id)
 
-    if order is None:
+    if fulfillment is None:
+        logger.error("Fulfillment %s was not found.", fulfillment_id)
         return
 
-    try:
-        result = submit_printful_order(order)
+    fulfillment.status = FulfillmenStatus.ON_HOLD
+    fulfillment.last_error = "Vendor fulfillment integration is not configured."
+    fulfillment.next_retry_at = None
 
-        if result is None:
-            order.fulfillment_status = "not_required"
-        else:
-            order.fulfillment_status = "submitted"
-            order.printful_order_id = str(result.get("id", ""))
-
-        order.fulfillment_error = None
-        db.session.commit()
-
-        logger.info("Fulfillment completed for order %s", order_id)
-
-    except Exception as exc:
-        db.session.rollback()
-
-        order = db.session.get(Order, order_id)
-        if order is None:
-            return
-
-        order.fulfillment_status = "failed"
-        order.fulfillment_error = str(exc)[:1000]
-        db.session.commit()
-
-        logger.exception("Fulfillment failed for order %s", order_id)
-
+    db.session.commit()
+    logger.warning(
+        "Vendor fulfillment %s is on hold until integration is configured.",
+        fulfillment_id,
+    )
 
 def run_worker():
     app = create_app("production")
 
     with app.app_context():
-        logger.info("Printful fulfillment worker started.")
+        logger.info("Fulfillment worker started.")
 
         while True:
             try:
-                order_id = claim_order()
+                fulfillment_id = claim_fulfillment()
 
-                if order_id is not None:
-                    process_order(order_id)
-                else:
+                if fulfillment_id is None:
                     time.sleep(POLL_INTERVAL)
+                    continue
+
+                logger.info(
+                    "Processing fulfillment %s.",
+                    fulfillment_id,
+                )
+
+                process_fulfillment(fulfillment_id)
 
             except Exception:
                 db.session.rollback()
-                logger.exception("Fulfillment worker iteration failed.")
+                logger.exception("Fulfillment worker encountered an error.")
                 time.sleep(POLL_INTERVAL)
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
     run_worker()

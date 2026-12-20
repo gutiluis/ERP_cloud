@@ -15,9 +15,8 @@
 import stripe
 from app import db
 from app.models.cart import Cart
-from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus
-from app.models.orders import Order, OrderItem, OrderStatus
-from app.models.payments import Payment
+from app.models.orders import Order
+from app.services.payments.finalization import finalize_paid_order
 from flask import Blueprint, abort, current_app, request
 
 stripe_bp = Blueprint("stripe", __name__, url_prefix="/api/admin")
@@ -105,142 +104,60 @@ def checkout():
 # create webhook endpoint handler to receive event data post requests
 @stripe_bp.route("/webhook", methods=["POST"])
 def webhook():
-    """
-    Process completed payments
-    Idempotency check
-    Listen for events to automatically trigger reactions
-    Receive eventes at an https webhook endpoint
-    load order, check if order already paid, check for an existing invoice and payment, create payment and invoice, copy invoice item, mark order as paid, commit
-    inventory should be updated and tracked
-    order made before stripe checkout
-    """
-    # all event share same structure except data property
-    # event body
     payload = request.data
-    # signature parameter for constructEvent()
-    # event payload verification. with endpoint's secret verification in the try statement
     sig_header = request.headers.get("Stripe-Signature")
-
     try:
         event = stripe.Webhook.construct_event(
             payload,
             sig_header,
-            # import config.py
-            # endpoint secret associated parameter for construct_event
             current_app.config["STRIPE_WEBHOOK_SECRET"],
         )
-        print("EVENT TYPE:", event["type"])
-    except ValueError as e:
-        # 400 bad request
-        print("[ERROR] INVALID PAYLOAD", e)
+    except ValueError:
         abort(400)
-        # verify webhook authenticity
-    except stripe.error.SignatureVerificationError as e:
-        print("INVALID SIGNATURE:", e)
+    except stripe.error.SignatureVerificationError:
         abort(400)
-
     if event["type"] != "checkout.session.completed":
         return {"ignored": True}, 200
 
-    session = event["data"]["object"]
-
+    session = event["data"]["object"].to_dict()
     if session.get("payment_status") != "paid":
         return {"ignored": True, "reason": "payment_not_paid"}, 200
     stripe_session_id = session.get("id")
     payment_intent = session.get("payment_intent")
     order_id = session.get("metadata", {}).get("order_id")
+    currency = session.get("currency")
 
     if not stripe_session_id:
         return {"error": "missing_session_id"}, 400
-    # web api design principle as the ability to apply the same operation multiple times without changing the result beyond the first try
-    # exponential backoff and random jitter
-    # put and delete http methods are idempotent
-    # idempotency check. # from invoice model
-    # not from any model
-    order_id = session.get("metadata", {}).get("order_id")
+
+    if not payment_intent:
+        return {"error": "missing_payment_intent"}, 400
 
     if not order_id:
         return {"error": "missing_order_id"}, 400
 
-    order = (
-        db.session.query(Order).filter_by(stripe_session_id=stripe_session_id).first()
-    )
+    if not currency:
+        return {"error": "missing_currency"}, 400
 
-    # needs a session
+    order = db.session.query(Order).filter_by(
+        stripe_session_id=stripe_session_id
+    ).first()
+
     if not order:
         return {"error": "order_not_found"}, 404
 
-    if order.status == "paid":
-        return {"ok": True}, 200
     if str(order.id) != str(order_id):
         return {"error": "order_id_mismatch"}, 400
 
-    # idempotency duplicate invoice
-    existing_invoice = db.session.query(Invoice).filter_by(order_id=order.id).first()
-    if existing_invoice:
-        return {"ok": True}, 200
-
     try:
-        for order_item in order.items:
-            variant = order_item.product_variant
-
-            if not variant.is_external:
-                if not variant.is_in_stock:
-                    db.session.rollback()
-                    return {"error": "Product is out of stock"}, 409
-
-                if variant.stock_quantity < order_item.quantity:
-                    db.session.rollback()
-                    return {"error": "Insufficient stock"}, 409
-        # reduce inventory
-        for order_item in order.items:
-            variant = order_item.product_variant
-
-            if not variant.is_external:
-                variant.stock_quantity -= order_item.quantity
-
-        order.stripe_payment_intent_id = payment_intent
-
-        invoice = Invoice(
-            invoice_id=f"INV-{order.id}",
+        finalize_paid_order(
             order_id=order.id,
-            customer_id=order.customer_id,
-            status=InvoiceStatus.PAID,
-            total_amount=order.total_amount,
-            currency=session.get("currency") or "MXN",
+            stripe_session_id=stripe_session_id,
+            payment_intent=payment_intent,
+            currency=currency,
         )
-
-        db.session.add(invoice)
-        db.session.flush()
-
-        for order_item in order.items:
-            invoice.items.append(
-                InvoiceItem(
-                    product_id=order_item.product_id,
-                    quantity=order_item.quantity,
-                    unit_price=order_item.unit_price,
-                )
-            )
-
-        db.session.flush()
-
-        payment = Payment(
-            public_payment_id=f"PAY-{order.id}",
-            invoice_id=invoice.id,
-            payment_amount=order.total_amount,
-            payment_reference=payment_intent,
-            payment_method="card",
-        )
-
-        db.session.add(payment)
-
-        order.status = OrderStatus.PAID
-        # payment and fulfillment scheduling
-        order.fulfillment_status = "pending"
-        order.fulfillment_error = None
-        db.session.commit()
         return {"success": True}, 200
+
     except Exception:
-        db.session.rollback()
-        current_app.logger.exception("Stripe webhoook failed")
+        current_app.logger.exception("Stripe webhook finalization failed")
         return {"error": "internal_server_error"}, 500

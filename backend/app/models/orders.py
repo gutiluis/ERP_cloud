@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from app.models.invoice import Invoice
     from app.models.products import Product, ProductVariant
     from app.models.cart import Cart
+    from app.models.fulfillment import Fulfillment, FulfillmentItem
 
 import enum
 from decimal import Decimal
@@ -66,10 +67,6 @@ class Order(TimeStampModel):
         default="not_required",
         server_default="not_required",
     )
-    printful_order_id: Mapped[str] = mapped_column(
-        String(100),
-        nullable=True,
-    )
     fulfillment_error: Mapped[str] = mapped_column(
         String(1000),
         nullable=True,
@@ -94,6 +91,11 @@ class Order(TimeStampModel):
 
     items: Mapped[list[OrderItem]] = db.relationship(
         "OrderItem", back_populates="order", cascade="all, delete-orphan"
+    )
+    fulfillments: Mapped[list[Fulfillment]] = db.relationship(
+        "Fulfillment",
+        back_populates="order",
+        cascade="save-update, merge",
     )
 
     shipping_address_1: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -157,4 +159,10 @@ class OrderItem(TimeStampModel):
 
     product_variant: Mapped[ProductVariant] = db.relationship(
         "ProductVariant", back_populates="order_items"
+    )
+
+    fulfillment_items: Mapped[list[FulfillmentItem]] = db.relationship(
+        "FulfillmentItem",
+        back_populates="order_item",
+        cascade="save-update, merge",
     )

@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from app.models.cart import CartItem
     from app.models.customers import Customer
     from app.models.orders import OrderItem
+    from app.models.vendor import Vendor
 
 from decimal import Decimal
 
@@ -43,6 +44,15 @@ class Product(TimeStampModel):
     customer_id: Mapped[str] = mapped_column(
         String(50), db.ForeignKey("customers.customer_id"), nullable=False
     )
+
+    vendor_id: Mapped[int | None] = mapped_column(
+        Integer,
+        db.ForeignKey("vendors.id"),
+        nullable=True,
+        index=True,
+    )
+
+    vendor: Mapped[Vendor | None] = db.relationship("Vendor")
 
     customer: Mapped[Customer] = db.relationship("Customer", back_populates="products")
 

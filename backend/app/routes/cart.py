@@ -43,9 +43,6 @@ def create_cart():
     # missing resources 404
     if variant is None:
         return jsonify({"error": "Product variant not found"}), 404
-    if not variant.is_external and quantity > variant.stock_quantity:
-        return jsonify({"error": "Insufficient stock"}), 400
-
     customer = variant.product.customer
 
     if customer is None:
@@ -159,9 +156,6 @@ def add_item(cart_token):
 
     new_quantity = quantity if item is None else item.quantity + quantity
 
-    if not variant.is_external and new_quantity > variant.stock_quantity:
-        return jsonify({"error": "Insufficient stock"}), 400
-
     if item is None:
         item = CartItem(
             cart_id=cart.id,
@@ -226,9 +220,6 @@ def update_item(cart_token, item_id):
     # avoid remaining cart items
     if not item.product_variant.is_active:
         return jsonify({"error": "Product variant not found"}), 404
-    # stock validation
-    if (not item.product_variant.is_external and quantity > item.product_variant.stock_quantity):
-        return jsonify({"error": "Insufficient stock"}), 400
 
     item.quantity = quantity
     # authoritative price
