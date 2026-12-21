@@ -48,6 +48,11 @@ class Order(TimeStampModel):
     stripe_session_id: Mapped[str] = mapped_column(
         String(200), unique=True, nullable=True
     )
+
+    stripe_account_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
     # idempotency stripe webhook help to avoid double payments
     stripe_payment_intent_id: Mapped[str] = mapped_column(
         String(200), unique=True, nullable=True

@@ -15,7 +15,8 @@
 import stripe
 from app import db
 from app.models.cart import Cart
-from app.models.orders import Order
+from app.models.orders import Order, OrderItem, OrderStatus
+from app.models.vendor import Vendor
 from app.services.payments.finalization import finalize_paid_order
 from flask import Blueprint, abort, current_app, request
 

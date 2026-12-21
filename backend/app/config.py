@@ -18,11 +18,13 @@ class Config:
     SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    STRIPE_CONNECT_WEBHOOK_SECRET = os.environ.get("STRIPE_CONNECT_WEBHOOK_SECRET") or ""
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET") or ""
     STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY") or ""
     STRIPE_SUCCESS_URL = os.environ.get("STRIPE_SUCCESS_URL") or ""
     STRIPE_CANCEL_URL = os.environ.get("STRIPE_CANCEL_URL") or ""
+    PLATFORM_FEE_PERCENT  = os.environ.get("PLATFORM_FEE_PERCENT") or ""
     TRUSTED_HOSTS = [
         host.strip() for host in os.environ.get("ALLOWED_HOSTS", "localhost").split(",")
     ]
