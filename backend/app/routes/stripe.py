@@ -111,7 +111,7 @@ def webhook():
         event = stripe.Webhook.construct_event(
             payload,
             sig_header,
-            current_app.config["STRIPE_WEBHOOK_SECRET"],
+            current_app.config["STRIPE_CONNECT_WEBHOOK_SECRET"],
         )
     except ValueError:
         abort(400)
@@ -146,7 +146,11 @@ def webhook():
 
     if not order:
         return {"error": "order_not_found"}, 404
-
+    connected_account_id = event.get("account")
+    if not connected_account_id:
+        return {"error": "missing_connected_account"}, 400
+    if connected_account_id != order.stripe_account_id:
+        return {"error": "connected_account_mismatch"}, 400
     if str(order.id) != str(order_id):
         return {"error": "order_id_mismatch"}, 400
 

@@ -7,6 +7,8 @@ import stripe
 from flask import Blueprint, jsonify, request, current_app
 
 from app import db
+from decimal import Decimal, ROUND_HALF_UP
+from app.models.vendor import Vendor
 
 from app.models.cart import Cart
 from app.models.orders import Order, OrderItem
@@ -63,15 +65,40 @@ def checkout():
         .first()
     )
 
-    # existing cart tests
+    # existing cart tests. cart empty check
     if cart is None:
         return jsonify({"error": "Cart not found"}), 404
 
     if not cart.items:
         return jsonify({"error": "Cart is empty"}), 400
+    # dictionary comprehension
+    vendors = {
+        item.product.vendor.id: item.product.vendor
+        for item in cart.items
+        if item.product and item.product.vendor
+    }
+    if len(vendors) != 1 or any(
+        not item.product or not item.product.vendor
+        for item in cart.items
+    ):
+        return jsonify({
+            "error": "Cart must contain products from exactly one vendor"
+        }), 400
+    vendor = next(iter(vendors.values()))
+
+    if (
+        not vendor.stripe_account_id
+        or not vendor.stripe_details_submitted
+        or not vendor.stripe_charges_enabled
+        or not vendor.stripe_payouts_enabled
+    ):
+        # 409 conflict. vendor's current stripe acount state prevents checkout
+        return jsonify({
+            "error": "Vendor Stripe account is not ready to accept payments"
+        }), 409
 
     stripe.api_key = current_app.config["STRIPE_SECRET_KEY"]
-
+    # order creation
     order = cart.order
     if order is not None:
         if order.status.value != "pending":
@@ -103,7 +130,6 @@ def checkout():
         if existing_session.status != "expired":
             return jsonify({"error": "Existing checkout cannot be restarted"}), 409
 
-
     try:
         if order is None:
             order = Order(
@@ -130,6 +156,8 @@ def checkout():
             order.shipping_state = shipping_state
             order.items.clear()
 
+        order.stripe_account_id = vendor.stripe_account_id
+
         for item in cart.items:
             db.session.add(
                 OrderItem(
@@ -145,32 +173,57 @@ def checkout():
         )
         order.fulfillment_error = None
 
-
-        session = stripe.checkout.Session.create(
-            mode="payment",
-            expires_at=int(time.time()) + 30 * 60,
-            line_items=[
-                {
-                    "price_data": {
-                        "currency": "mxn",
-                        "product_data": {
-                            "name": item.product.name,
+        fee_percent = Decimal(current_app.config["PLATFORM_FEE_PERCENT"])
+        total_minor = int(
+            (Decimal(order.total_amount) * 100).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+        platform_fee_minor = int(
+            (Decimal(total_minor) * fee_percent / 100).quantize(
+                Decimal("1"), rounding=ROUND_HALF_UP
+            )
+        )
+        client = stripe.StripeClient(
+            current_app.config["STRIPE_SECRET_KEY"]
+        )
+        session = client.v1.checkout.sessions.create(
+            {
+                "mode": "payment",
+                "expires_at": int(time.time()) + 30 * 60,
+                "line_items": [
+                    {
+                        "price_data": {
+                            "currency": "usd",
+                            "product_data": {
+                                "name": item.product.name,
+                            },
+                            "unit_amount": int(
+                                (Decimal(item.unit_price) * 100).quantize(
+                                    Decimal("1"),
+                                    rounding=ROUND_HALF_UP,
+                                )
+                            ),
                         },
-                        "unit_amount": int(item.unit_price * 100),
-                    },
-                    "quantity": item.quantity,
-                }
-                for item in cart.items
-            ],
-            metadata={"order_id": str(order.id)},
-            success_url=(
-                f"{current_app.config['STRIPE_SUCCESS_URL']}"
-                "&session_id={CHECKOUT_SESSION_ID}"
-            ),
-            cancel_url=(
-                f"{current_app.config['STRIPE_CANCEL_URL']}"
-                "&session_id={CHECKOUT_SESSION_ID}"
-            ),
+                        "quantity": item.quantity,
+                    }
+                    for item in cart.items
+                ],
+                "payment_intent_data": {
+                    "application_fee_amount": platform_fee_minor,
+                    "metadata": {"order_id": str(order.id)},
+                },
+                "metadata" {"order_id": str(order.id)},
+                "success_url": {
+                    f"{current_app.config['STRIPE_SUCCESS_URL']}"
+                    "&session_id={CHECKOUT_SESSION_ID}"
+                ),
+                "cancel_url": (
+                    f"{current_app.config['STRIPE_CANCEL_URL']}"
+                    "&session_id={CHECKOUT_SESSION_ID}"
+                ),
+            },
+            {"stripe_account": vendor.stripe_account_id},
         )
 
         order.stripe_session_id = session.id
