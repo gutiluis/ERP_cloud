@@ -213,15 +213,15 @@ def checkout():
                     "application_fee_amount": platform_fee_minor,
                     "metadata": {"order_id": str(order.id)},
                 },
-                "metadata" {"order_id": str(order.id)},
+                "metadata": {"order_id": str(order.id)},
                 "success_url": {
                     f"{current_app.config['STRIPE_SUCCESS_URL']}"
                     "&session_id={CHECKOUT_SESSION_ID}"
-                ),
-                "cancel_url": (
+                },
+                "cancel_url": {
                     f"{current_app.config['STRIPE_CANCEL_URL']}"
                     "&session_id={CHECKOUT_SESSION_ID}"
-                ),
+                },
             },
             {"stripe_account": vendor.stripe_account_id},
         )
